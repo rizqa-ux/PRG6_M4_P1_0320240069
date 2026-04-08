@@ -1,129 +1,126 @@
-import React, { Component } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, Text, View, TextInput,
   TouchableOpacity, Image,
 } from 'react-native';
-import { SafeAreaView, SafeAreaProvider, } from 'react-native-safe-area-context';
+import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import KartuProfil from "./components/KartuProfil";
 
 // ==========================================
-// 2. CLASS COMPONENT (Stateful & Lifecycle)
+// 2. CLASS COMPONENT (Stateful & Lifecycle) <- ubah menjadi functional component
 // Bertugas mengelola memori dan logika
 // ==========================================
-export default class App extends Component {
+//export default class App extends Component {
+export default function App() {
+
   // A. INISIALISASI STATE
-  constructor(props) {
-    super(props);
-    this.state = {
-      kodeKelas: '',
-      isHadir: false,
-      waktuAbsen: '',
-      jamRealtime: 'Memuat jam...',
-    };
+  // 1. MENGGANTI this.state MENJADI useState
+  const [kodeKelas, setKodeKelas] = useState('');
+  const [isHadir, setIsHadir] = useState(false);
+  const [waktuAbsen, setWaktuAbsen] = useState('');
+  const [jamRealtime, setJamRealtime] = useState('Memuat jam...');
 
-    // Data statis untuk dikirim sebagai Props ke Functional Component
-    this.studentData = {
-      nama: 'Budi Susanto',
-      nim: '030812345',
-      prodi: 'TRPL - Politeknik Astra',
-    };
-  }
+  // Data statis tidak butuh state
+  const studentData = {
+    nama: 'Budi Susanto',
+    nim: '030812345',
+    prodi: 'TRPL - Politeknik Astra',
+  };
 
-  // B. FASE MOUNTING (Komponen Lahir)
-  componentDidMount() {
-    console.log('[MOUNTING] Aplikasi Presensi Dibuka.');
+  // 2. MENGGABUNGKAN MOUNTING & UNMOUNTING
+  useEffect(() => {
+    console.log('[MOUNTING] Aplikasi Dibuka (via useEffect). Jam menyala.');
 
-    // Mulai jam digital tiap 1 detik
-    this.intervalJam = setInterval(() => {
+    // Timer berjalan setiap detik
+    const intervalJam = setInterval(() => {
       const waktu = new Date().toLocaleTimeString('id-ID', {
         hour: '2-digit', minute: '2-digit', second: '2-digit'
       });
-      this.setState({ jamRealtime: waktu }); // Update state jam
+      setJamRealtime(waktu); // Menggantikan this.setState({ jamRealtime: waktu })
     }, 1000);
-  }
 
-  // C. FASE UPDATING (Komponen Berubah)
-  componentDidUpdate(prevProps, prevState) {
-    // Mengecek apakah mahasiswa baru saja absen
-    if (this.state.isHadir === true && prevState.isHadir === false) {
-      console.log(`[UPDATING] Sukses presensi pada pukul: ${this.state.waktuAbsen}`);
+    // CLEANUP FUNCTION (Berfungsi layaknya componentWillUnmount)
+    return () => {
+      console.log('[UNMOUNTING] Aplikasi Ditutup. Membersihkan interval jam!');
+      clearInterval(intervalJam);
+    };
+  }, []); // <-- ARRAY KOSONG: Pastikan fungsi ini hanya dipanggil 1x di awal!
+
+  // 3. MENGGANTI componentDidUpdate
+  useEffect(() => {
+    // Hanya bereaksi jika state isHadir berubah menjadi true
+    if (isHadir === true) {
+      console.log(`[UPDATING] Sukses presensi pada pukul: ${waktuAbsen}`);
     }
-  }
+  }, [isHadir, waktuAbsen]); // <-- ARRAY DEPENDENCIES: Pantau dua variabel ini
 
-  // D. FASE UNMOUNTING (Komponen Mati)
-  componentWillUnmount() {
-    console.log('[UNMOUNTING] Aplikasi Ditutup. Membersihkan memori...');
-    clearInterval(this.intervalJam); // Mencegah Memory Leak
-  }
-
-  // E. LOGIKA EVENT HANDLER
-  handleAbsen = () => {
-    if (this.state.kodeKelas.trim() === '') {
-      alert('Masukkan kode kelas (Simulasi QR) terlebih dahulu!');
+  // 4. EVENT HANDLER (Tanpa 'this')
+  const handleAbsen = () => {
+    if (kodeKelas.trim() === '') {
+      alert('Masukkan kode kelas terlebih dahulu!');
       return;
     }
 
-    // Ubah state menjadi hadir dan rekam jam saat itu
-    this.setState({
-      isHadir: true,
-      waktuAbsen: this.state.jamRealtime
-    });
-    // ... (Lanjut ke fungsi Render UI)
-  }
+    // Ubah state secara langsung dengan fungsi setter-nya
+    setIsHadir(true);
+    setWaktuAbsen(jamRealtime);
+  };
 
-  // F. FUNGSI RENDER WAJIB
-  render() {
-    return (
-      <SafeAreaProvider>
-        <SafeAreaView style={styles.container}>
-          {/* HEADER DENGAN JAM DIGITAL (Terhubung ke State) */}
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Sistem Presensi</Text>
-            <Text style={styles.clockText}>{this.state.jamRealtime}</Text>
-          </View>
+  // 5. LANGSUNG RETURN UI (Hapus tulisan render() { ... })
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container}>
+        {/* HEADER DENGAN JAM DIGITAL (Terhubung ke State) */}
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Sistem Presensi</Text>
+          {/* Panggil state langsung tanpa this.state */}
+          <Text style={styles.clockText}>{jamRealtime}</Text>
+        </View>
 
-          {/* MEMANGGIL FUNCTIONAL COMPONENT DAN MENGIRIM PROPS */}
-          <KartuProfil student={this.studentData} />
+        {/* Panggil variabel langsung tanpa this.studentData */}
+        <KartuProfil student={studentData} />
 
-          {/* SEKSI PRESENSI (CONDITIONAL RENDERING) */}
-          <View style={styles.actionSection}>
-            {this.state.isHadir ? (
-              <View style={styles.successCard}>
-                <Image
-                  source={{ uri: 'https://cdn-icons-png.flaticon.com/512/190/190411.png' }}
-                  style={styles.successIcon}
-                />
-                <Text style={styles.successText}>Presensi Berhasil!</Text>
-                <Text style={styles.timeText}>Tercatat pada: {this.state.waktuAbsen} WIB</Text>
-                <Text style={styles.codeText}>Kode Terverifikasi: {this.state.kodeKelas}</Text>
-              </View>
+        {/* SEKSI PRESENSI (CONDITIONAL RENDERING) */}
+        <View style={styles.actionSection}>
+          {isHadir ? (
+            <View style={styles.successCard}>
+              <Image
+                source={{ uri: 'https://cdn-icons-png.flaticon.com/512/190/190411.png' }}
+                style={styles.successIcon}
+              />
+              <Text style={styles.successText}>Presensi Berhasil!</Text>
+              <Text style={styles.timeText}>Tercatat pada: {waktuAbsen} WIB</Text>
+              <Text style={styles.codeText}>Kode Terverifikasi: {kodeKelas}</Text>
+            </View>
 
-            ) : (
-              <View style={styles.inputCard}>
-                <Text style={styles.instructionText}>Masukkan Kode Kelas:</Text>
-                <Text style={styles.noteText}>(Simulasi dari hasil Scan QR Kamera)</Text>
+          ) : (
+            <View style={styles.inputCard}>
+              <Text style={styles.instructionText}>Masukkan Kode Kelas:</Text>
+              <Text style={styles.noteText}>(Simulasi dari hasil Scan QR Kamera)</Text>
 
-                <TextInput
-                  style={styles.input}
-                  placeholder="Contoh: TRPL-03"
-                  value={this.state.kodeKelas}
-                  // Hati-hati: Di class, kita gunakan this.setState
-                  onChangeText={(text) => this.setState({ kodeKelas: text })}
-                  autoCapitalize="characters"
-                />
+              <TextInput
+                style={styles.input}
+                placeholder="Contoh: TRPL-03"
+                value={kodeKelas}
+                // Jauh lebih ringkas dari sebelumnya!
+                onChangeText={setKodeKelas}
+                autoCapitalize="characters"
+              />
 
-                <TouchableOpacity style={styles.buttonSubmit} onPress={this.handleAbsen}>
-                  <Text style={styles.buttonText}>Konfirmasi Kehadiran</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
+              {/* Panggil fungsi handle tanpa this */}
+              <TouchableOpacity style={styles.buttonSubmit} onPress={handleAbsen}>
+                <Text style={styles.buttonText}>Konfirmasi Kehadiran</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
 
-        </SafeAreaView>
-      </SafeAreaProvider>
-    );
-  }
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
 }
+
+// Catatan: StyleSheet di paling bawah TIDAK PERLU DIUBAH sama sekali.
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -145,6 +142,11 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     color: '#D1E8FF',
     fontSize: 14,
+    marginTop: 5,
+  },
+  clockText: {
+    color: '#D1E8FF',
+    fontSize: 16,
     marginTop: 5,
   },
   actionSection: {
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   successCard: {
-    backgroundColor: '#E8F5E9', // Latar belakang hijau lembut
+    backgroundColor: '#E8F5E9',
     padding: 30,
     borderRadius: 12,
     alignItems: 'center',
@@ -221,6 +223,3 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
   },
 });
-
-
-  
